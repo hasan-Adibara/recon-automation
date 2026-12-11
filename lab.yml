@@ -1,0 +1,34 @@
+# LAB-ONLY. Two nginx targets, one of which changes its index between runs.
+# Reproduce:
+#
+#   docker compose -f recon-automation-lab.yml up -d
+#   docker compose -f recon-automation-lab.yml run --rm recon
+#   # flip the churn target's content, then run again to see [churn]:
+#   docker compose -f recon-automation-lab.yml exec web2 sh -c \
+#     'echo changed > /usr/share/nginx/html/index.html'
+#   docker compose -f recon-automation-lab.yml run --rm recon
+#
+# The state volume persists between runs, so run 2 diffs against run 1.
+services:
+  recon:
+    image: python:3.12-alpine
+    working_dir: /work
+    networks: [lab]
+    volumes:
+      - ../v5-poc/recon-automation-poc.py:/work/poc.py:ro
+      - recon-state:/work/state
+    command: sh -c "printf 'web1:80\nweb2:80\n' > state/targets.txt && python /work/poc.py -i state/targets.txt"
+
+  web1:
+    image: nginx:alpine
+    networks: [lab]
+
+  web2:
+    image: nginx:alpine
+    networks: [lab]
+
+volumes:
+  recon-state:
+
+networks:
+  lab:
